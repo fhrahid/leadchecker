@@ -1,0 +1,7 @@
+.env
+.puku/
+__pycache__/
+*.pyc
+node_modules/
+docx_output*.txt
+extract_docx.py

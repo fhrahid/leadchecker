@@ -1,0 +1,32 @@
+[
+  {
+    "full_name": "Jordan Ellis",
+    "email": "jordan.ellis@examplecorp.com",
+    "company_name": "Example Corp",
+    "job_title": "Operations Manager",
+    "phone": "555-0199",
+    "company_size": "11-50",
+    "budget_range": "$5k-$15k/mo",
+    "message": "We are drowning in manual data entry across three different tools and need to automate onboarding before headcount doubles next quarter."
+  },
+  {
+    "full_name": "Jordan Ellis",
+    "email": "jordan.ellis@examplecorp.com",
+    "company_name": "Example Corp",
+    "job_title": "Operations Manager",
+    "phone": "555-0199",
+    "company_size": "11-50",
+    "budget_range": "$5k-$15k/mo",
+    "message": "We are drowning in manual data entry across three different tools and need to automate onboarding before headcount doubles next quarter."
+  },
+  {
+    "full_name": "Sam Taylor",
+    "email": "sam@lowcontext.com",
+    "company_name": "Taylor Inc",
+    "job_title": "Founder",
+    "phone": "",
+    "company_size": "1-10",
+    "budget_range": "Unknown",
+    "message": "hi"
+  }
+]

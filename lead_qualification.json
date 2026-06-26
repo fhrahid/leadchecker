@@ -1,0 +1,1387 @@
+{
+  "name": "Lead Qualification & Response Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-01",
+              "name": "GROQ_API_KEY",
+              "value": "YOUR_GROQ_API_KEY",
+              "type": "string"
+            },
+            {
+              "id": "cfg-02",
+              "name": "AIRTABLE_TOKEN",
+              "value": "YOUR_AIRTABLE_TOKEN",
+              "type": "string"
+            },
+            {
+              "id": "cfg-03",
+              "name": "AIRTABLE_BASE_ID",
+              "value": "YOUR_AIRTABLE_BASE_ID",
+              "type": "string"
+            },
+            {
+              "id": "cfg-04",
+              "name": "AIRTABLE_TABLE_NAME",
+              "value": "Leads",
+              "type": "string"
+            },
+            {
+              "id": "cfg-05",
+              "name": "SLACK_BOT_TOKEN",
+              "value": "YOUR_SLACK_BOT_TOKEN",
+              "type": "string"
+            },
+            {
+              "id": "cfg-06",
+              "name": "WEBHOOK_SHARED_SECRET",
+              "value": "lq-4f8a2e6c-9d1b-47f3-b5e0-8c3a71d29f56",
+              "type": "string"
+            },
+            {
+              "id": "cfg-07",
+              "name": "GROQ_MODEL",
+              "value": "llama-3.3-70b-versatile",
+              "type": "string"
+            },
+            {
+              "id": "cfg-08",
+              "name": "GROQ_TEMPERATURE",
+              "value": "0.2",
+              "type": "string"
+            },
+            {
+              "id": "cfg-09",
+              "name": "GROQ_MAX_TOKENS",
+              "value": "1000",
+              "type": "string"
+            },
+            {
+              "id": "cfg-10",
+              "name": "REQUEST_TIMEOUT_MS",
+              "value": "8000",
+              "type": "string"
+            },
+            {
+              "id": "cfg-11",
+              "name": "LOW_CONTEXT_MIN_CHARS",
+              "value": "10",
+              "type": "string"
+            },
+            {
+              "id": "cfg-12",
+              "name": "SLACK_CHANNEL_HOT",
+              "value": "#leads-hot",
+              "type": "string"
+            },
+            {
+              "id": "cfg-13",
+              "name": "SLACK_CHANNEL_STANDARD",
+              "value": "#leads-standard",
+              "type": "string"
+            },
+            {
+              "id": "cfg-14",
+              "name": "SLACK_CHANNEL_LOW_CONTEXT",
+              "value": "#leads-low-context",
+              "type": "string"
+            },
+            {
+              "id": "cfg-15",
+              "name": "SLACK_CHANNEL_ERROR",
+              "value": "#lead-errors",
+              "type": "string"
+            },
+            {
+              "id": "cfg-16",
+              "name": "HOT_TIER_MENTION",
+              "value": "<!here>",
+              "type": "string"
+            },
+            {
+              "id": "cfg-17",
+              "name": "FALLBACK_TIER",
+              "value": "Warm",
+              "type": "string"
+            },
+            {
+              "id": "cfg-18",
+              "name": "FALLBACK_SCORE",
+              "value": "0",
+              "type": "string"
+            },
+            {
+              "id": "cfg-19",
+              "name": "FALLBACK_SUMMARY",
+              "value": "Manual review needed",
+              "type": "string"
+            },
+            {
+              "id": "cfg-20",
+              "name": "PINECONE_API_KEY",
+              "value": "YOUR_PINECONE_API_KEY",
+              "type": "string"
+            },
+            {
+              "id": "cfg-21",
+              "name": "PINECONE_INDEX_HOST",
+              "value": "https://your-index-host.svc.pinecone.io",
+              "type": "string"
+            },
+            {
+              "id": "cfg-22",
+              "name": "PINECONE_EMBED_MODEL",
+              "value": "multilingual-e5-large",
+              "type": "string"
+            },
+            {
+              "id": "cfg-23",
+              "name": "PINECONE_THRESHOLD",
+              "value": "0.85",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "keepOnlyAssigned": false
+        }
+      },
+      "id": "d4e5f6a7-1234-4567-890a-bcdef1234567",
+      "name": "Credentials & Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        200
+      ],
+      "notesInFlow": true,
+      "notes": "\ud83d\udd27 SETUP: Paste your API keys here (GROQ_API_KEY, AIRTABLE_TOKEN, SLACK_BOT_TOKEN, PINECONE_API_KEY) and hosts. Everything else is pre-configured."
+    },
+    {
+      "parameters": {
+        "path": "lead",
+        "httpMethod": "POST",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "e5f6a7b8-2345-4678-9012-cdef23456789",
+      "name": "Webhook \u2014 Receive Lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        360,
+        0
+      ],
+      "webhookId": "60708090-2345-4678-9012-345678901234"
+    },
+    {
+      "parameters": {
+        "path": "lead",
+        "httpMethod": "GET",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "web-get-conn-id",
+      "name": "Webhook \u2014 Test Connection",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "webhookId": "60708090-2345-4678-9012-345678901235"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// AUTH CHECK \u2014 Validates the webhook shared secret header/query\n// Supports both POST (lead triage) and GET (connection ping)\n// Includes detailed debug output in case of failure\n// ============================================================\nconst item = $input.first().json;\n\n// 1. Retrieve the expected secret from the configuration node\nlet expectedSecret = \"\";\ntry {\n  const config = $('Credentials & Config').item.json;\n  expectedSecret = (config.WEBHOOK_SHARED_SECRET || \"\").trim();\n} catch (e) {\n  // Fallback if named node lookup fails\n  expectedSecret = (item.WEBHOOK_SHARED_SECRET || \"\").trim();\n}\n\n// 2. Retrieve raw webhook data directly from the trigger node to bypass any Set node merging issues\nlet webhookData = {};\nlet isPing = false;\n\ntry {\n  // Try to get data from the GET Webhook (Test Connection)\n  webhookData = $('Webhook \u2014 Test Connection').item.json;\n  isPing = true;\n} catch (e) {\n  try {\n    // Try to get data from the POST Webhook (Receive Lead)\n    webhookData = $('Webhook \u2014 Receive Lead').item.json;\n    isPing = false;\n  } catch (err) {\n    // Fallback to input if both named node lookups fail\n    webhookData = item;\n    isPing = (item.query && item.query.secret) ? true : false;\n  }\n}\n\nconst headers = webhookData.headers || {};\nconst query = webhookData.query || {};\n\n// Check for secret in header (case-insensitive keys) or query parameter\nlet incomingSecret = \"\";\nfor (const key of Object.keys(headers)) {\n  if (key.toLowerCase() === 'x-lead-webhook-secret') {\n    incomingSecret = headers[key];\n    break;\n  }\n}\nif (!incomingSecret && query.secret) {\n  incomingSecret = query.secret;\n}\nincomingSecret = (incomingSecret || \"\").trim();\n\n// 3. Verify the secret\nif (!expectedSecret || incomingSecret !== expectedSecret) {\n  return [{ \n    json: { \n      _auth_ok: false, \n      error: 'Invalid or missing webhook secret',\n      debug: {\n        received_secret_length: incomingSecret.length,\n        expected_secret_length: expectedSecret.length,\n        received_headers: Object.keys(headers),\n        received_query: Object.keys(query),\n        is_ping_trigger: isPing,\n        has_x_lead_webhook_secret: !!incomingSecret,\n        has_secret_in_query: !!query['secret']\n      }\n    } \n  }];\n}\n\n// 4. Return results based on request type\nif (isPing) {\n  return [{ json: { _auth_ok: true, _is_ping: true } }];\n}\n\n// It's a POST request \u2014 extract body fields\nconst body = webhookData.body || {};\nreturn [{\n  json: {\n    body: body,\n    _auth_ok: true,\n    _is_ping: false\n  }\n}];"
+      },
+      "id": "f6a7b8c9-3456-4789-0123-def345678901",
+      "name": "Auth Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-auth",
+              "leftValue": "={{ $json._auth_ok === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a7b8c9d0-4567-4890-1234-ef4567890123",
+      "name": "Auth OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        480,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: $json.error, message: 'Webhook shared secret verification failed', debug: $json.debug }) }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "b8c9d0e1-5678-4901-2345-f56789012345",
+      "name": "Respond 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        140,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-ping",
+              "leftValue": "={{ $json._is_ping === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "is-ping-if-id",
+      "name": "Is Ping?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        480,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"status\": \"connected\", \"message\": \"Webhook connection verified successfully\" }",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "resp-ping-ok-id",
+      "name": "Respond 200 (Connection OK)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        300,
+        1000
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// DETECT & PARSE PAYLOAD \u2014 Normalizes single or batch payloads\n// Supports structured lead inputs and unstructured raw_text\n// ============================================================\nconst item = $input.first().json;\nconst body = item.body || {};\n\nlet leads = [];\nlet isBatch = false;\n\nif (Array.isArray(body)) {\n  leads = body;\n  isBatch = true;\n} else if (body.leads && Array.isArray(body.leads)) {\n  leads = body.leads;\n  isBatch = true;\n} else {\n  // Single lead\n  leads = [body];\n  isBatch = false;\n}\n\n// Map each lead to output items with metadata\nreturn leads.map((lead, index) => ({\n  json: {\n    full_name: lead.full_name || '',\n    email: lead.email || '',\n    company_name: lead.company_name || '',\n    job_title: lead.job_title || '',\n    phone: lead.phone || '',\n    company_size: lead.company_size || '',\n    budget_range: lead.budget_range || '',\n    message: lead.message !== undefined ? String(lead.message) : '',\n    raw_text: lead.raw_text || '',\n    _is_batch: isBatch,\n    _batch_index: index,\n    _batch_total: leads.length\n  }\n}));"
+      },
+      "id": "c9d0e1f2-6789-4012-3456-678901234567",
+      "name": "Detect & Parse Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        1000
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "loop-leads-id",
+      "name": "Loop Over Leads",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        600,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// NORMALIZE & VALIDATE\n// Trims whitespace, lowercases email, validates format,\n// checks required fields. Extracts email from raw_text if present.\n// ============================================================\nconst item = $input.first().json;\nconst config = $('Credentials & Config').first().json;\n\nlet full_name = (item.full_name || '').trim();\nlet email = (item.email || '').trim().toLowerCase();\nlet company_name = (item.company_name || '').trim();\nlet job_title = (item.job_title || '').trim();\nlet phone = (item.phone || '').trim();\nlet company_size = (item.company_size || '').trim();\nlet budget_range = (item.budget_range || '').trim();\nlet message = (item.message || '').trim();\nconst raw_text = (item.raw_text || '').trim();\n\nconst errors = [];\n\n// --- Unstructured text handling (extract email to pass validation) ---\nif (raw_text) {\n  const emailRegexPattern = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}/;\n  const emailMatch = raw_text.match(emailRegexPattern);\n  if (emailMatch) {\n    email = emailMatch[0].toLowerCase();\n  } else {\n    errors.push('No valid email address found in the raw text message');\n  }\n  \n  message = raw_text;\n  \n  if (!full_name) {\n    full_name = 'Pending AI Extraction';\n  }\n} else {\n  if (!full_name) errors.push('full_name is required');\n  if (!email) errors.push('email is required');\n  if (!message) errors.push('message is required');\n}\n\nconst emailRegex = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\nif (email && !emailRegex.test(email)) {\n  errors.push('email format is invalid');\n}\n\nconst is_valid = errors.length === 0;\n\nconst _slack_error_body = {\n  channel: config.SLACK_CHANNEL_ERROR || '#lead-errors',\n  text: `\u26a0\ufe0f *Lead Validation Failed*\\n\\nErrors:\\n${errors.map(e => '\u2022 ' + e).join('\\n')}\\n\\n_Rejected before AI analysis \u2014 no Groq call was made._`\n};\n\nreturn [{\n  json: {\n    full_name, email, company_name, job_title, phone,\n    company_size, budget_range, message, raw_text,\n    is_valid, errors,\n    created_at: new Date().toISOString(),\n    _is_batch: item._is_batch,\n    _batch_index: item._batch_index,\n    _batch_total: item._batch_total,\n    _slack_error_body\n  }\n}];"
+      },
+      "id": "norm-val-id",
+      "name": "Normalize & Validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        1400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-valid",
+              "leftValue": "={{ $json.is_valid === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "req-fields-ok-id",
+      "name": "Required Fields OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        600,
+        1600
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ ($('Credentials & Config').first().json.SLACK_BOT_TOKEN || '').trim() }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json._slack_error_body) }}",
+        "options": {}
+      },
+      "id": "slack-val-err-id",
+      "name": "Slack \u2014 Validation Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        1800
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// RECORD RESULT (Error) \u2014 Records an invalid lead result\n// Reads lead data from Normalize & Validate (NOT $input, which\n// is the Slack API response and lacks lead fields).\n// ============================================================\nconst item = $('Normalize & Validate').first().json;\nreturn [{\n  json: {\n    status: 'error',\n    full_name: item.full_name,\n    email: item.email,\n    company_name: item.company_name,\n    job_title: item.job_title || '',\n    phone: item.phone || '',\n    company_size: item.company_size || '',\n    budget_range: item.budget_range || '',\n    message: item.message || '',\n    raw_text: item.raw_text || '',\n    is_valid: false,\n    errors: item.errors,\n    priority_tier: 'Cold',\n    lead_score: 0,\n    created_at: item.created_at,\n    _is_batch: item._is_batch,\n    _batch_index: item._batch_index,\n    _batch_total: item._batch_total\n  }\n}];"
+      },
+      "id": "rec-err-id",
+      "name": "Record Result (Error)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        2000
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-msglen",
+              "leftValue": "={{ $json.message.length }}",
+              "rightValue": 10,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "msg-len-ok-id",
+      "name": "Message Long Enough?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        600,
+        1800
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// SET COLD DEFAULT \u2014 Low-context leads skip AI entirely.\n// Prepares Airtable + Slack API bodies.\n// ============================================================\nconst config = $('Credentials & Config').first().json;\nconst lead = $input.first().json;\n\nconst leadData = {\n  full_name: lead.full_name,\n  email: lead.email,\n  company_name: lead.company_name,\n  job_title: lead.job_title,\n  phone: lead.phone,\n  company_size: lead.company_size,\n  budget_range: lead.budget_range,\n  message: lead.message,\n  lead_score: 0,\n  priority_tier: 'Cold',\n  intent_summary: 'Low-context submission \u2014 insufficient message for AI analysis',\n  suggested_opener: 'Thank you for reaching out. Could you share a bit more about what you are looking for so we can connect you with the right person?',\n  red_flags: 'low_context_message',\n  created_at: lead.created_at || new Date().toISOString(),\n  _fallback: true,\n  _is_batch: lead._is_batch,\n  _batch_index: lead._batch_index,\n  _batch_total: lead._batch_total\n};\n\nconst _airtable_body = {\n  records: [{ fields: {\n    full_name: leadData.full_name,\n    email: leadData.email,\n    company_name: leadData.company_name,\n    job_title: leadData.job_title,\n    phone: leadData.phone,\n    company_size: leadData.company_size,\n    budget_range: leadData.budget_range,\n    message: leadData.message,\n    lead_score: leadData.lead_score,\n    priority_tier: leadData.priority_tier,\n    intent_summary: leadData.intent_summary,\n    suggested_opener: leadData.suggested_opener,\n    red_flags: leadData.red_flags,\n    created_at: leadData.created_at,\n    _fallback: leadData._fallback\n  } }]\n};\n\nconst _slack_body = {\n  channel: config.SLACK_CHANNEL_LOW_CONTEXT || '#leads-low-context',\n  text: `\ud83d\udd35 *Low-Context Lead Received*\\n\\n*${leadData.full_name}* @ ${leadData.company_name}\\nMessage: \"${leadData.message}\"\\n\\n_Skipped AI analysis \u2014 message too short. Manual follow-up recommended._`\n};\n\nreturn [{\n  json: {\n    ...leadData,\n    _airtable_body,\n    _slack_body\n  }\n}];"
+      },
+      "id": "set-cold-def-id",
+      "name": "Set Cold Default",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        2000
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.airtable.com/v0/{{ ($('Credentials & Config').first().json.AIRTABLE_BASE_ID || '').trim() }}/{{ ($('Credentials & Config').first().json.AIRTABLE_TABLE_NAME || '').trim() }}",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ ($('Credentials & Config').first().json.AIRTABLE_TOKEN || '').trim() }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json._airtable_body) }}",
+        "options": {}
+      },
+      "id": "airtable-low-id",
+      "name": "Airtable \u2014 Low Context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        100,
+        2200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ ($('Credentials & Config').first().json.SLACK_BOT_TOKEN || '').trim() }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json._slack_body) }}",
+        "options": {}
+      },
+      "id": "slack-low-id",
+      "name": "Slack \u2014 Low Context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        300,
+        2200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// RECORD RESULT (Cold) \u2014 Records a low-context/cold result\n// Reads lead data from Set Cold Default (NOT $input, which\n// is the Airtable API response and lacks lead fields).\n// ============================================================\nconst item = $('Set Cold Default').first().json;\nreturn [{\n  json: {\n    status: 'success',\n    full_name: item.full_name,\n    email: item.email,\n    company_name: item.company_name,\n    job_title: item.job_title || '',\n    phone: item.phone || '',\n    company_size: item.company_size || '',\n    budget_range: item.budget_range || '',\n    message: item.message || '',\n    raw_text: item.raw_text || '',\n    is_valid: true,\n    lead_score: item.lead_score,\n    priority_tier: item.priority_tier,\n    intent_summary: item.intent_summary,\n    suggested_opener: item.suggested_opener,\n    red_flags: item.red_flags,\n    created_at: item.created_at,\n    _fallback: item._fallback,\n    _is_batch: item._is_batch,\n    _batch_index: item._batch_index,\n    _batch_total: item._batch_total\n  }\n}];"
+      },
+      "id": "rec-cold-id",
+      "name": "Record Result (Cold)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        2400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.pinecone.io/embed",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Api-Key",
+              "value": "= {{ ($('Credentials & Config').first().json.PINECONE_API_KEY || '').trim() }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Pinecone-Api-Version",
+              "value": "2025-10"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: ($('Credentials & Config').first().json.PINECONE_EMBED_MODEL || '').trim(), parameters: { input_type: 'passage' }, inputs: [ { text: $json.message } ] }) }}",
+        "options": {}
+      },
+      "id": "pinecone-embed-id",
+      "name": "Pinecone \u2014 Get Embedding",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        2000
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "= {{ ($('Credentials & Config').first().json.PINECONE_INDEX_HOST || '').trim() }}/query",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Api-Key",
+              "value": "= {{ ($('Credentials & Config').first().json.PINECONE_API_KEY || '').trim() }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "= { \"vector\": {{ JSON.stringify($json.data[0].values) }}, \"topK\": 1, \"includeMetadata\": true }",
+        "options": {}
+      },
+      "id": "pinecone-query-id",
+      "name": "Pinecone \u2014 Query Similar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        2200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// PREPARE AI REQUEST \u2014 Constructs the Groq API payload\n// Injects Pinecone similarity memory context if a match is found.\n// Adapts prompt if raw_text unstructured input needs extraction.\n// ============================================================\nconst config = $('Credentials & Config').first().json;\nconst lead = $('Normalize & Validate').first().json;\nconst embedData = $('Pinecone \u2014 Get Embedding').first().json;\n\nlet queryResult = {};\ntry {\n  queryResult = $('Pinecone \u2014 Query Similar').first().json || {};\n} catch(e) {\n  // Resilient\n}\n\nlet historyContext = \"\";\nconst match = queryResult.matches && queryResult.matches[0];\nconst threshold = parseFloat(config.PINECONE_THRESHOLD) || 0.85;\n\nlet historyFound = false;\nlet historyDetails = {};\n\nif (match && match.score >= threshold && match.metadata) {\n  historyFound = true;\n  historyDetails = {\n    score: match.score,\n    full_name: match.metadata.full_name || 'Unknown',\n    company_name: match.metadata.company_name || 'Unknown',\n    message: match.metadata.message || '',\n    created_at: match.metadata.created_at || 'Unknown'\n  };\n  \n  historyContext = `\\n\\n--- HISTORICAL CONTEXT (SIMILAR PREVIOUS INQUIRY FOUND) ---\nThis lead (or someone from their company) has contacted us before.\nPrevious Lead Name: ${historyDetails.full_name}\nPrevious Company: ${historyDetails.company_name}\nPrevious Message: \"${historyDetails.message}\"\nPrevious Submission Date: ${historyDetails.created_at}\nSimilarity Score: ${(historyDetails.score * 100).toFixed(1)}%\n\nTask: This is a returning or highly similar inquiry. You MUST factor this historical context into your 'intent_summary' (e.g., explicitly note that this is a repeat/returning lead) and your 'suggested_opener' (e.g., reference their previous inquiry, welcoming them back).`;\n}\n\nconst isUnstructured = !!lead.raw_text;\nlet extractionInstruction = \"\";\nlet inputDetails = \"\";\n\nif (isUnstructured) {\n  extractionInstruction = `\\n\\n--- EXTRACTION REQUIREMENT ---\nThe provided input is raw, unstructured text. You MUST extract the following lead details and populate the 'extracted_fields' object in your JSON:\n- 'full_name': Extract their name. If not present, use \"Unknown\".\n- 'email': Extract their email address.\n- 'company_name': Extract their company name. If not present, use \"Unknown\".\n- 'job_title': Extract their job title. If not present, use \"Unknown\".\n- 'company_size': Estimate or extract company size (e.g., \"1-10\", \"11-50\", \"51-200\", \"201-500\", \"500+\", or \"Unknown\").\n- 'budget_range': Estimate or extract monthly budget range (e.g., \"Under $1k/mo\", \"$1k-$5k/mo\", \"$5k-$15k/mo\", \"$15k+/mo\", or \"Unknown\").\n- 'message': Extract their core inquiry message or summarize their request.\n\nIf structured fields are already provided, 'extracted_fields' should simply mirror the inputs.`;\n  \n  inputDetails = `Unstructured Raw Lead Text:\n\"${lead.raw_text}\"`;\n} else {\n  inputDetails = `Structured Lead Details:\nName: ${lead.full_name}\nCompany: ${lead.company_name}\nJob Title: ${lead.job_title}\nCompany Size: ${lead.company_size}\nBudget Range: ${lead.budget_range}\nMessage: ${lead.message}`;\n}\n\nconst systemPrompt = `You are a B2B lead qualification analyst. Analyze inbound lead data and return a JSON assessment.\n\nYou MUST respond with ONLY a valid JSON object containing exactly these fields:\n\n{\n  \"extracted_fields\": {\n    \"full_name\": <string, extracted or mirrored name>,\n    \"email\": <string, extracted or mirrored email>,\n    \"company_name\": <string, extracted or mirrored company>,\n    \"job_title\": <string, extracted or mirrored job title>,\n    \"company_size\": <string, extracted or mirrored company size>,\n    \"budget_range\": <string, extracted or mirrored budget range>,\n    \"message\": <string, extracted or mirrored message>\n  },\n  \"lead_score\": <integer 1-100, reflecting overall fit and purchase intent>,\n  \"priority_tier\": <\"Hot\" | \"Warm\" | \"Cold\">,\n  \"intent_summary\": <one sentence describing what the lead wants>,\n  \"suggested_opener\": <1-2 sentence personalized opening for a sales rep's first email>,\n  \"red_flags\": <array of short strings, or empty array if none>\n}\n\nScoring guidelines:\n- Hot (75-100): Clear budget signal, urgent timeline, decision-maker title, specific pain point\n- Warm (40-74): Some buying signals but missing urgency, budget clarity, or authority\n- Cold (1-39): Vague interest, no budget signal, student/research inquiry, or spam indicators\n\nRed flag examples: \"no budget signal\", \"student inquiry\", \"competitor research\", \"generic message\", \"looks like spam\", \"no company info\"\n\nBe conservative \u2014 when uncertain, score lower rather than higher.\nDo not include any text outside the JSON object.`;\n\nconst userMessage = `Analyze this inbound lead:${extractionInstruction}${historyContext}\n\n${inputDetails}`;\n\nreturn [{\n  json: {\n    ...lead,\n    _vector_values: embedData.data[0].values,\n    _history_found: historyFound,\n    _history_details: historyDetails,\n    _api_body: {\n      model: config.GROQ_MODEL || 'llama-3.3-70b-versatile',\n      temperature: parseFloat(config.GROQ_TEMPERATURE) || 0.2,\n      max_tokens: parseInt(config.GROQ_MAX_TOKENS) || 1000,\n      response_format: { type: 'json_object' },\n      messages: [\n        { role: 'system', content: systemPrompt },\n        { role: 'user', content: userMessage }\n      ]\n    }\n  }\n}];"
+      },
+      "id": "prep-ai-req-id",
+      "name": "Prepare AI Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        2400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ ($('Credentials & Config').first().json.GROQ_API_KEY || '').trim() }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json._api_body) }}",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "groq-score-id",
+      "name": "Groq \u2014 Score Lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        2600
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// PARSE & FALLBACK\n// Parses Groq response. Merges AI-extracted fields on raw_text.\n// On ANY failure, emits a safe fallback so the workflow never crashes.\n// ============================================================\nconst config = $('Credentials & Config').first().json;\nconst input = $input.first().json;\nconst leadData = $('Prepare AI Request').first().json;\n\ntry {\n  const content = input.choices\n    && input.choices[0]\n    && input.choices[0].message\n    && input.choices[0].message.content;\n\n  if (!content) throw new Error('No content in Groq response');\n\n  const parsed = JSON.parse(content);\n\n  const score = parseInt(parsed.lead_score);\n  if (isNaN(score) || score < 1 || score > 100) {\n    throw new Error(`lead_score out of range: ${parsed.lead_score}`);\n  }\n  const validTiers = ['Hot', 'Warm', 'Cold'];\n  if (!validTiers.includes(parsed.priority_tier)) {\n    throw new Error(`Invalid priority_tier: ${parsed.priority_tier}`);\n  }\n\n  const ext = parsed.extracted_fields || {};\n  \n  const finalLead = {\n    full_name: ext.full_name || leadData.full_name,\n    email: ext.email || leadData.email,\n    company_name: ext.company_name || leadData.company_name,\n    job_title: ext.job_title || leadData.job_title,\n    phone: leadData.phone,\n    company_size: ext.company_size || leadData.company_size,\n    budget_range: ext.budget_range || leadData.budget_range,\n    message: ext.message || leadData.message,\n    lead_score: score,\n    priority_tier: parsed.priority_tier,\n    intent_summary: parsed.intent_summary || '',\n    suggested_opener: parsed.suggested_opener || '',\n    red_flags: Array.isArray(parsed.red_flags) ? parsed.red_flags : [],\n    created_at: leadData.created_at,\n    _vector_values: leadData._vector_values,\n    _history_found: leadData._history_found,\n    _history_details: leadData._history_details,\n    _is_batch: leadData._is_batch,\n    _batch_index: leadData._batch_index,\n    _batch_total: leadData._batch_total,\n    _fallback: false\n  };\n\n  return [{ json: finalLead }];\n\n} catch (error) {\n  return [{\n    json: {\n      full_name: leadData.full_name,\n      email: leadData.email,\n      company_name: leadData.company_name,\n      job_title: leadData.job_title,\n      phone: leadData.phone,\n      company_size: leadData.company_size,\n      budget_range: leadData.budget_range,\n      message: leadData.message,\n      lead_score: parseInt(config.FALLBACK_SCORE) || 0,\n      priority_tier: config.FALLBACK_TIER || 'Warm',\n      intent_summary: config.FALLBACK_SUMMARY || 'Manual review needed',\n      suggested_opener: 'Thank you for reaching out. A member of our team will review your inquiry and get back to you shortly.',\n      red_flags: ['ai_parse_failed'],\n      created_at: leadData.created_at,\n      _vector_values: leadData._vector_values,\n      _history_found: leadData._history_found,\n      _history_details: leadData._history_details,\n      _is_batch: leadData._is_batch,\n      _batch_index: leadData._batch_index,\n      _batch_total: leadData._batch_total,\n      _fallback: true,\n      _error: error.message\n    }\n  }];\n}"
+      },
+      "id": "parse-fallback-id",
+      "name": "Parse & Fallback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        2800
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// ROUTE BY TIER \u2014 Sets Slack channel/mention and prepares\n// Airtable + Slack API bodies for downstream HTTP nodes.\n// ============================================================\nconst config = $('Credentials & Config').first().json;\nconst item = $input.first().json;\nconst tier = item.priority_tier;\n\nlet notification_channel, mention, tierEmoji;\n\nif (tier === 'Hot') {\n  notification_channel = config.SLACK_CHANNEL_HOT || '#leads-hot';\n  mention = config.HOT_TIER_MENTION || '<!here>';\n  tierEmoji = '\ud83d\udd25';\n} else if (tier === 'Warm') {\n  notification_channel = config.SLACK_CHANNEL_STANDARD || '#leads-standard';\n  mention = '';\n  tierEmoji = '\ud83d\udfe1';\n} else {\n  notification_channel = config.SLACK_CHANNEL_STANDARD || '#leads-standard';\n  mention = '';\n  tierEmoji = '\ud83d\udd35';\n}\n\nconst redFlagsStr = Array.isArray(item.red_flags)\n  ? item.red_flags.join('; ')\n  : (item.red_flags || '');\n\nconst leadFields = {\n  full_name: item.full_name,\n  email: item.email,\n  company_name: item.company_name,\n  job_title: item.job_title,\n  phone: item.phone,\n  company_size: item.company_size,\n  budget_range: item.budget_range,\n  message: item.message,\n  lead_score: item.lead_score,\n  priority_tier: item.priority_tier,\n  intent_summary: item.intent_summary,\n  suggested_opener: item.suggested_opener,\n  red_flags: redFlagsStr,\n  created_at: item.created_at,\n  _fallback: item._fallback\n};\n\nconst _airtable_body = {\n  records: [{ fields: leadFields }]\n};\n\nconst mentionPrefix = mention ? mention + ' ' : '';\nconst historyNotice = item._history_found\n  ? `\\n\ud83d\udd01 *Returning Inquiry* (Previous Match: ${(item._history_details.score * 100).toFixed(0)}%)`\n  : '';\n  \nconst _slack_body = {\n  channel: notification_channel,\n  text: `${tierEmoji} *${tier} Lead* ${mentionPrefix}${historyNotice}\\n\\n*${item.full_name}* @ ${item.company_name}\\n*Score:* ${item.lead_score}/100\\n*Intent:* ${item.intent_summary}\\n*Suggested Opener:* _${item.suggested_opener}_\\n*Red Flags:* ${redFlagsStr || 'None'}`\n};\n\nreturn [{\n  json: {\n    ...item,\n    ...leadFields,\n    notification_channel,\n    mention,\n    tier_emoji: tierEmoji,\n    _airtable_body,\n    _slack_body\n  }\n}];"
+      },
+      "id": "route-by-tier-id",
+      "name": "Route by Tier",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        3000
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.airtable.com/v0/{{ ($('Credentials & Config').first().json.AIRTABLE_BASE_ID || '').trim() }}/{{ ($('Credentials & Config').first().json.AIRTABLE_TABLE_NAME || '').trim() }}",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ ($('Credentials & Config').first().json.AIRTABLE_TOKEN || '').trim() }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json._airtable_body) }}",
+        "options": {}
+      },
+      "id": "airtable-append-id",
+      "name": "Airtable \u2014 Append Row",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        3200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ ($('Credentials & Config').first().json.SLACK_BOT_TOKEN || '').trim() }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json._slack_body) }}",
+        "options": {}
+      },
+      "id": "slack-notify-id",
+      "name": "Slack \u2014 Notify Team",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        740,
+        3200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "= {{ ($('Credentials & Config').first().json.PINECONE_INDEX_HOST || '').trim() }}/vectors/upsert",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Api-Key",
+              "value": "= {{ ($('Credentials & Config').first().json.PINECONE_API_KEY || '').trim() }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ vectors: [ { id: $json.email, values: $json._vector_values, metadata: { full_name: $json.full_name, company_name: $json.company_name, message: $json.message, created_at: $json.created_at } } ] }) }}",
+        "options": {}
+      },
+      "id": "pinecone-upsert-id",
+      "name": "Pinecone \u2014 Upsert Vector",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        3400
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// RECORD RESULT (AI Scored) \u2014 Records a scored lead result\n// Reads lead data from Route by Tier (NOT $input, which\n// is the Pinecone Upsert API response and lacks lead fields).\n// ============================================================\nconst item = $('Route by Tier').first().json;\nreturn [{\n  json: {\n    status: 'success',\n    full_name: item.full_name,\n    email: item.email,\n    company_name: item.company_name,\n    job_title: item.job_title || '',\n    phone: item.phone || '',\n    company_size: item.company_size || '',\n    budget_range: item.budget_range || '',\n    message: item.message || '',\n    raw_text: item.raw_text || '',\n    is_valid: true,\n    lead_score: item.lead_score,\n    priority_tier: item.priority_tier,\n    intent_summary: item.intent_summary,\n    suggested_opener: item.suggested_opener,\n    red_flags: item.red_flags,\n    created_at: item.created_at,\n    _history_found: item._history_found,\n    _history_details: item._history_details,\n    _fallback: item._fallback,\n    _is_batch: item._is_batch,\n    _batch_index: item._batch_index,\n    _batch_total: item._batch_total\n  }\n}];"
+      },
+      "id": "rec-ai-id",
+      "name": "Record Result (AI Scored)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        3600
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// ============================================================\n// ROUTE FINAL RESPONSE \u2014 Inspects loop results and prepares routing\n// ============================================================\nlet results = [];\ntry {\n  try {\n    results = results.concat($('Record Result (AI Scored)').all());\n  } catch(e) {}\n  try {\n    results = results.concat($('Record Result (Cold)').all());\n  } catch(e) {}\n  try {\n    results = results.concat($('Record Result (Error)').all());\n  } catch(e) {}\n} catch(e) {\n  // Safety\n}\n\nresults.sort((a, b) => {\n  const idxA = a.json._batch_index !== undefined ? a.json._batch_index : 0;\n  const idxB = b.json._batch_index !== undefined ? b.json._batch_index : 0;\n  return idxA - idxB;\n});\n\nif (results.length === 0) {\n  return [{ json: { _route: 'error_single', error: 'No results processed', errors: ['No results processed'] } }];\n}\n\nconst firstItem = results[0].json;\nconst isBatch = firstItem._is_batch === true;\n\nif (!isBatch) {\n  const lead = firstItem;\n  if (lead.status === 'error') {\n    return [{ json: { ...lead, _route: 'error_single' } }];\n  } else {\n    return [{ json: { ...lead, _route: 'success_single' } }];\n  }\n} else {\n  return results.map(item => ({\n    json: {\n      ...item.json,\n      _route: 'batch'\n    }\n  }));\n}",
+        "outputs": 1
+      },
+      "id": "route-final-resp-id",
+      "name": "Route Final Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "output": "={{ $json._route === 'success_single' ? 0 : ($json._route === 'error_single' ? 1 : 2) }}"
+      },
+      "id": "switch-routing-id",
+      "name": "Route by Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "resp-200-single-id",
+      "name": "Respond 200 (Single)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1620,
+        1000
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'Validation Failed', errors: $json.errors }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "resp-400-single-id",
+      "name": "Respond 400 (Single)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1620,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// SUMMARIZE BATCH \u2014 Compiles batch stats & sends rolled-up Slack\n// ============================================================\nconst items = $input.all();\nconst config = $('Credentials & Config').first().json;\n\nlet total = items.length;\nlet successful = 0;\nlet failed = 0;\nlet hotCount = 0;\nlet warmCount = 0;\nlet coldCount = 0;\n\nconst summaryLines = [];\nconst processedResults = [];\n\nfor (const item of items) {\n  const lead = item.json;\n  processedResults.push(lead);\n  \n  if (lead.status === 'error') {\n    failed++;\n    summaryLines.push(`\u2022 *${lead.full_name || 'Invalid Lead'}* (${lead.email || 'No Email'}): \u26a0\ufe0f Validation failed (${lead.errors.join(', ')})`);\n  } else {\n    successful++;\n    const tier = lead.priority_tier;\n    if (tier === 'Hot') {\n      hotCount++;\n      summaryLines.push(`\u2022 *${lead.full_name}* @ ${lead.company_name}: \ud83d\udd25 *Hot* (Score: ${lead.lead_score}/100) \u2014 _\"${lead.intent_summary}\"_`);\n    } else if (tier === 'Warm') {\n      warmCount++;\n      summaryLines.push(`\u2022 *${lead.full_name}* @ ${lead.company_name}: \ud83d\udfe1 *Warm* (Score: ${lead.lead_score}/100)`);\n    } else {\n      coldCount++;\n      summaryLines.push(`\u2022 *${lead.full_name}* @ ${lead.company_name}: \ud83d\udd35 *Cold* (Score: ${lead.lead_score}/100)`);\n    }\n  }\n}\n\nconst slackText = `\ud83d\udcca *Batch Lead Processing Complete*\\n\\n*Overview:*\\n\u2022 Total Leads Received: ${total}\\n\u2022 Successfully Processed: ${successful} (\ud83d\udd25 ${hotCount} Hot, \ud83d\udfe1 ${warmCount} Warm, \ud83d\udd35 ${coldCount} Cold)\\n\u2022 Failed Validation: ${failed}\\n\\n*Details:*\\n${summaryLines.join('\\n')}`;\n\nconst _slack_body = {\n  channel: config.SLACK_CHANNEL_STANDARD || '#leads-standard',\n  text: slackText\n};\n\nreturn [{\n  json: {\n    status: 'success',\n    message: 'Batch processing complete',\n    summary: {\n      total_processed: total,\n      successful: successful,\n      failed: failed,\n      tiers: {\n        Hot: hotCount,\n        Warm: warmCount,\n        Cold: coldCount\n      }\n    },\n    results: processedResults,\n    _slack_body\n  }\n}];"
+      },
+      "id": "summ-batch-id",
+      "name": "Summarize Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1620,
+        1400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ ($('Credentials & Config').first().json.SLACK_BOT_TOKEN || '').trim() }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json._slack_body) }}",
+        "options": {}
+      },
+      "id": "slack-batch-notify-id",
+      "name": "Slack \u2014 Batch Summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1820,
+        1400
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: $json.status, message: $json.message, summary: $json.summary, results: $json.results }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "resp-200-batch-id",
+      "name": "Respond 200 (Batch)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2020,
+        1400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-loop-active",
+              "leftValue": "={{ $json._is_batch === true && $json._batch_index < $json._batch_total - 1 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-loop-progress-id",
+      "name": "Check Loop Progress",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        3800
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook \u2014 Receive Lead": {
+      "main": [
+        [
+          {
+            "node": "Credentials & Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook \u2014 Test Connection": {
+      "main": [
+        [
+          {
+            "node": "Credentials & Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Credentials & Config": {
+      "main": [
+        [
+          {
+            "node": "Auth Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auth Check": {
+      "main": [
+        [
+          {
+            "node": "Auth OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auth OK?": {
+      "main": [
+        [
+          {
+            "node": "Is Ping?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Ping?": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 (Connection OK)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detect & Parse Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect & Parse Payload": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Leads": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Validate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Normalize & Validate": {
+      "main": [
+        [
+          {
+            "node": "Required Fields OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Required Fields OK?": {
+      "main": [
+        [
+          {
+            "node": "Message Long Enough?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack \u2014 Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack \u2014 Validation Error": {
+      "main": [
+        [
+          {
+            "node": "Record Result (Error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Result (Error)": {
+      "main": [
+        [
+          {
+            "node": "Check Loop Progress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message Long Enough?": {
+      "main": [
+        [
+          {
+            "node": "Pinecone \u2014 Get Embedding",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set Cold Default",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Cold Default": {
+      "main": [
+        [
+          {
+            "node": "Airtable \u2014 Low Context",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Slack \u2014 Low Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable \u2014 Low Context": {
+      "main": [
+        [
+          {
+            "node": "Record Result (Cold)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack \u2014 Low Context": {
+      "main": []
+    },
+    "Record Result (Cold)": {
+      "main": [
+        [
+          {
+            "node": "Check Loop Progress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pinecone \u2014 Get Embedding": {
+      "main": [
+        [
+          {
+            "node": "Pinecone \u2014 Query Similar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pinecone \u2014 Query Similar": {
+      "main": [
+        [
+          {
+            "node": "Prepare AI Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare AI Request": {
+      "main": [
+        [
+          {
+            "node": "Groq \u2014 Score Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq \u2014 Score Lead": {
+      "main": [
+        [
+          {
+            "node": "Parse & Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Fallback": {
+      "main": [
+        [
+          {
+            "node": "Route by Tier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Tier": {
+      "main": [
+        [
+          {
+            "node": "Airtable \u2014 Append Row",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Slack \u2014 Notify Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable \u2014 Append Row": {
+      "main": [
+        [
+          {
+            "node": "Pinecone \u2014 Upsert Vector",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack \u2014 Notify Team": {
+      "main": []
+    },
+    "Pinecone \u2014 Upsert Vector": {
+      "main": [
+        [
+          {
+            "node": "Record Result (AI Scored)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Result (AI Scored)": {
+      "main": [
+        [
+          {
+            "node": "Check Loop Progress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Loop Progress": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Leads",
+            "type": "main",
+            "index": 1
+          }
+        ],
+        [
+          {
+            "node": "Route Final Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Final Response": {
+      "main": [
+        [
+          {
+            "node": "Route by Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Type": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 (Single)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400 (Single)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Summarize Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Batch": {
+      "main": [
+        [
+          {
+            "node": "Slack \u2014 Batch Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack \u2014 Batch Summary": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 (Batch)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "lq-v4-2026",
+  "meta": {
+    "instanceId": "lead-qualification-workflow-v4"
+  },
+  "tags": [
+    {
+      "name": "lead-qualification"
+    },
+    {
+      "name": "automation"
+    },
+    {
+      "name": "ai-scoring"
+    },
+    {
+      "name": "pinecone"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "test": "hello",
+  "multiline": "line1
+line2
+line3"
+}
